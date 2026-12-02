@@ -1,0 +1,31 @@
+name: Spark HF PR 69 compatibility
+on:
+  push:
+    branches: [test/hf-69-compatibility]
+permissions:
+  contents: read
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        transformers: ['4.57.1', '5.24.1']
+        revision: ['64ca8f2a295b8ceb2757b9d4749a6558c4759e5b', '9acd2160cd6adca18e8556d377ddb0c74558b86b']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install --no-cache-dir 'transformers==${{ matrix.transformers }}' accelerate
+      - run: python probe.py ${{ matrix.revision }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: result-${{ matrix.transformers }}-${{ matrix.revision }}
+          path: result.json
+      - run: python -c "import json; r=json.load(open('result.json')); assert r['stage']=='finished' and r['tied'] and all(a['passed'] for a in r['arms']),r"
