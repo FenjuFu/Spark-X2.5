@@ -11,8 +11,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        transformers: ['4.57.1', '5.24.1']
-        revision: ['64ca8f2a295b8ceb2757b9d4749a6558c4759e5b', '9acd2160cd6adca18e8556d377ddb0c74558b86b']
+        transformers: ['4.57.1', '5.0.0', '5.15.0', '5.24.1']
+        revision: ['b2072c5f141b1ce58f9d873619d03a2783edca22']
     steps:
       - uses: actions/checkout@v4
         with:
@@ -28,4 +28,4 @@ jobs:
         with:
           name: result-${{ matrix.transformers }}-${{ matrix.revision }}
           path: result.json
-      - run: python -c "import json; r=json.load(open('result.json')); assert r['stage']=='finished' and r['tied'] and all(a['passed'] for a in r['arms']),r"
+      - run: python -c "import json; r=json.load(open('result.json')); assert r['stage']=='finished' and r['tied'] and len(r['arms'])==4 and all(a['passed'] for a in r['arms']) and all(a['cache_lengths'][-1]>a['cache_lengths'][0] for a in r['arms'] if a['use_cache']),r"
