@@ -28,4 +28,16 @@ jobs:
         with:
           name: result-${{ matrix.transformers }}-${{ matrix.revision }}
           path: result.json
-      - run: python -c "import json; r=json.load(open('result.json')); assert r['stage']=='finished' and r['tied'] and len(r['arms'])==4 and all(a['passed'] for a in r['arms']) and all(len(cache) >= 2 and cache[-1] > cache[0] for a in r['arms'] if a['use_cache'] for cache in [[n for n in a['cache_lengths'] if isinstance(n, int)]]),r"
+      - name: Gate on the probe result
+        run: |
+          python - <<'PY'
+          import json
+          result = json.load(open('result.json'))
+          assert result['stage'] == 'finished' and result['tied'], result
+          assert len(result['arms']) == 4 and all(arm['passed'] for arm in result['arms']), result
+          cached = [[size for size in arm['cache_lengths'] if isinstance(size, int)]
+                    for arm in result['arms'] if arm['use_cache']]
+          # A one-token answer can reach EOS before a second cache length is visible.
+          assert len(cached) == 2 and all(sizes and sizes[-1] > 0 for sizes in cached), result
+          assert any(len(sizes) >= 2 and sizes[-1] > sizes[0] for sizes in cached), result
+          PY
